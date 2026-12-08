@@ -6,16 +6,68 @@
 </head>
 <body style="font-family:Arial;text-align:center;background:#f6f3eb;color:#102440">
 <h2>AROMA OF CHRIST CENTER MINISTRY</h2>
-<h3>Live QR Scanner</h3>
+<h3>Live QR Attendance</h3>
 <div id="reader" style="width:100%;max-width:450px;margin:auto"></div>
 <h2 id="result">Scan QR Code</h2>
+<button id="next" hidden>Next member</button>
 <script>
+const target = decodeURIComponent(location.hash.slice(1));
+const result = document.getElementById('result');
+const next = document.getElementById('next');
+let pending = false;
+let timer;
+
 const scanner = new Html5QrcodeScanner(
-  "reader", {fps:10, qrbox:250}, false
+  'reader', {fps:10, qrbox:250}, false
 );
-scanner.render(function(code){
-  document.getElementById("result").textContent = code;
+
+scanner.render(function(code) {
+  if (pending) return;
+  code = code.trim().toUpperCase();
+
+  if (!/^AOC-(00[1-9]|0[1-4][0-9]|050)$/.test(code)) {
+    result.textContent = 'Invalid QR';
+    return;
+  }
+
+  if (!window.opener || !/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com$/.test(target)) {
+    result.textContent = 'Open scanner from Attendance System';
+    return;
+  }
+
+  pending = true;
+  result.style.color = '#102440';
+  result.textContent = code + ' — Saving...';
+
+  window.opener.postMessage({
+    type:'AROMA_QR', id:code
+  }, target);
+
+  timer = setTimeout(function() {
+    result.style.color = 'red';
+    result.textContent = 'Not confirmed — try again';
+    next.hidden = false;
+  }, 15000);
 });
+
+window.addEventListener('message', function(e) {
+  if (e.origin !== target ||
+      e.source !== window.opener ||
+      !e.data ||
+      e.data.type !== 'AROMA_RESULT') return;
+
+  clearTimeout(timer);
+  result.style.color = e.data.ok ? 'green' : 'red';
+  result.textContent = e.data.message;
+  next.hidden = false;
+});
+
+next.onclick = function() {
+  clearTimeout(timer);
+  next.hidden = true;
+  result.textContent = 'Scan next member';
+  pending = false;
+};
 </script>
 </body>
 </html>
